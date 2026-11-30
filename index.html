@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153a35">
+  <title>MedShelf — Expiry Tracker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d302d;
+      --muted: #74817d;
+      --line: #e6ebe7;
+      --surface: #ffffff;
+      --canvas: #f5f7f4;
+      --green: #245c50;
+      --green-dark: #153a35;
+      --green-pale: #eaf3ef;
+      --orange: #aa6422;
+      --orange-pale: #fff3e5;
+      --red: #b44941;
+      --red-pale: #fff0ed;
+      --shadow: 0 12px 32px rgba(28, 54, 46, .06);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--canvas);
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .app-shell { min-height: 100vh; }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 2;
+      display: flex;
+      width: 238px;
+      flex-direction: column;
+      padding: 27px 18px 20px;
+      background: var(--green-dark);
+      color: #fff;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 8px;
+      color: #fff;
+      font-size: 19px;
+      font-weight: 720;
+      letter-spacing: -.5px;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 11px;
+      background: #d3e8d9;
+      color: var(--green-dark);
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .sidebar-label {
+      margin: 42px 10px 12px;
+      color: #9ab4ab;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 13px;
+      border-radius: 9px;
+      color: #e4eee9;
+      font-weight: 600;
+    }
+
+    .nav-item.active { background: #2a5149; color: #fff; }
+    .nav-icon { width: 18px; text-align: center; font-size: 17px; }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding: 15px 11px 0;
+      border-top: 1px solid rgba(255,255,255,.15);
+      color: #bdd0c9;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .privacy-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: #90d2a7;
+      vertical-align: 1px;
+    }
+
+    .main { min-height: 100vh; margin-left: 238px; }
+
+    .topbar {
+      display: flex;
+      min-height: 72px;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      padding: 14px 5.2%;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.8);
+    }
+
+    .today-label { color: var(--muted); font-size: 13px; }
+
+    .content { width: min(1200px, 100%); margin: 0 auto; padding: 36px 5.2% 55px; }
+
+    .page-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 26px;
+    }
+
+    .eyebrow {
+      margin: 0 0 7px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+
+    h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); letter-spacing: -1.2px; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); }
+
+    .button {
+      display: inline-flex;
+      min-height: 40px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 15px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      font-weight: 650;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .button:hover { transform: translateY(-1px); }
+    .button-primary { background: var(--green); color: #fff; }
+    .button-primary:hover { background: var(--green-dark); }
+    .button-secondary { border-color: var(--line); background: #fff; color: var(--ink); }
+    .button-secondary:hover { background: #f8faf8; }
+    .button-small { min-height: 32px; padding: 0 10px; font-size: 12px; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+      margin-bottom: 25px;
+    }
+
+    .summary-card {
+      position: relative;
+      overflow: hidden;
+      min-height: 126px;
+      padding: 19px 20px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .summary-card::after {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--green);
+      content: "";
+    }
+
+    .summary-card.warning::after { background: #d69340; }
+    .summary-card.danger::after { background: #cf6258; }
+    .summary-card.neutral::after { background: #a7b3ae; }
+    .card-label { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .card-value { margin-top: 10px; font-size: 29px; font-weight: 740; letter-spacing: -1px; }
+    .card-hint { margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 23px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .settings-row input {
+      width: 66px;
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .form-panel { margin-bottom: 24px; padding: 22px 23px 23px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    h2 { margin: 0; font-size: 17px; letter-spacing: -.25px; }
+    .section-note { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+      margin-top: 19px;
+    }
+
+    .field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+    .field label { color: #52615c; font-size: 11px; font-weight: 650; }
+    .field input, .field select, .toolbar input, .toolbar select {
+      width: 100%;
+      height: 39px;
+      padding: 0 11px;
+      border: 1px solid #dfe6e1;
+      border-radius: 7px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .field input:focus, .field select:focus, .toolbar input:focus, .toolbar select:focus, .settings-row input:focus {
+      border-color: #6d9d8e;
+      box-shadow: 0 0 0 3px rgba(57, 118, 99, .12);
+    }
+
+    .form-actions { display: flex; justify-content: flex-end; margin-top: 17px; }
+
+    .inventory-panel { overflow: hidden; }
+    .inventory-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 19px 22px; }
+    .toolbar { display: flex; gap: 9px; }
+    .toolbar input { width: 190px; }
+    .toolbar select { width: 145px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    thead { background: #f7f9f7; }
+    th { padding: 11px 14px; color: #78847f; font-size: 10px; font-weight: 700; letter-spacing: .55px; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 13px 14px; border-top: 1px solid #edf0ed; color: #44524d; font-size: 12px; white-space: nowrap; }
+    tbody tr:hover { background: #fbfcfb; }
+    .medicine-name { color: var(--ink); font-size: 13px; font-weight: 680; }
+    .medicine-detail { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .status::before { width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; }
+    .status-ok { background: var(--green-pale); color: var(--green); }
+    .status-soon { background: var(--orange-pale); color: var(--orange); }
+    .status-expired { background: var(--red-pale); color: var(--red); }
+    .delete-button { border: 0; background: transparent; color: #9a625d; font-size: 11px; }
+    .delete-button:hover { color: var(--red); text-decoration: underline; }
+    .empty-state { padding: 40px 20px; color: var(--muted); text-align: center; }
+    .empty-icon { margin-bottom: 10px; color: #8ca69a; font-size: 25px; }
+    .empty-state strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 14px; }
+
+    .footer-note { margin: 17px 2px 0; color: #89938f; font-size: 11px; line-height: 1.6; }
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 22px;
+      z-index: 5;
+      max-width: min(390px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border: 1px solid #d8e4dc;
+      border-radius: 9px;
+      background: #fff;
+      box-shadow: 0 10px 30px rgba(20, 45, 37, .16);
+      color: var(--ink);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.error { border-color: #efc8c3; color: var(--red); }
+
+    @media (max-width: 1050px) {
+      .sidebar { width: 205px; }
+      .main { margin-left: 205px; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 700px) {
+      .sidebar { position: static; width: auto; height: 62px; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 17px; }
+      .brand { font-size: 17px; }
+      .brand-mark { width: 31px; height: 31px; }
+      .sidebar-label, .nav-item, .sidebar-bottom { display: none; }
+      .main { margin-left: 0; }
+      .topbar { min-height: 48px; padding: 9px 18px; }
+      .content { padding: 25px 16px 38px; }
+      .page-heading { align-items: flex-start; }
+      .page-heading > .button { min-height: 36px; padding: 0 10px; font-size: 12px; }
+      .summary-grid { gap: 10px; }
+      .summary-card { min-height: 108px; padding: 15px; }
+      .card-value { font-size: 25px; }
+      .form-panel { padding: 18px 16px; }
+      .form-grid { gap: 12px; }
+      .inventory-header { align-items: flex-start; flex-direction: column; padding: 17px 16px; }
+      .toolbar { width: 100%; }
+      .toolbar input { flex: 1; min-width: 0; }
+      .toolbar select { width: 132px; }
+      th, td { padding-right: 11px; padding-left: 11px; }
+    }
+
+    @media (max-width: 430px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .toolbar { flex-direction: column; }
+      .toolbar input, .toolbar select { width: 100%; }
+      .today-label { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">+</span><span>MedShelf</span></div>
+      <div class="sidebar-label">Workspace</div>
+      <div class="nav-item active"><span class="nav-icon" aria-hidden="true">▦</span>Expiry overview</div>
+      <div class="sidebar-bottom"><span class="privacy-dot"></span>Your inventory is saved only in this browser.</div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar"><span class="today-label" id="today-label"></span></div>
+      <div class="content">
+        <header class="page-heading">
+          <div>
+            <p class="eyebrow">Inventory workspace</p>
+            <h1>Expiry overview</h1>
+            <p class="subtitle">Keep every batch accounted for and catch upcoming expiry dates.</p>
+          </div>
+          <button class="button button-primary" id="add-scroll-button" type="button"><span aria-hidden="true">+</span> Add medicine</button>
+        </header>
+
+        <section class="summary-grid" aria-label="Expiry summary">
+          <article class="summary-card danger">
+            <div class="card-label">Expired</div><div class="card-value" id="expired-count">0</div><div class="card-hint">Needs immediate review</div>
+          </article>
+          <article class="summary-card warning">
+            <div class="card-label">Expiring soon</div><div class="card-value" id="soon-count">0</div><div class="card-hint" id="soon-hint">Inside your alert window</div>
+          </article>
+          <article class="summary-card">
+            <div class="card-label">In date</div><div class="card-value" id="ok-count">0</div><div class="card-hint">Outside your alert window</div>
+          </article>
+          <article class="summary-card neutral">
+            <div class="card-label">Total batches</div><div class="card-value" id="total-count">0</div><div class="card-hint">Across all medicines</div>
+          </article>
+        </section>
+
+        <div class="settings-row">
+          <label for="alert-days">Alert me before expiry</label>
+          <input id="alert-days" type="number" min="1" max="3650" value="90" aria-label="Alert window in days">
+          <span>days</span>
+        </div>
+
+        <section class="panel form-panel" id="entry-panel" aria-labelledby="entry-heading">
+          <div class="section-heading">
+            <div><h2 id="entry-heading">Add a medicine batch</h2><p class="section-note">Enter the expiry date printed on the package.</p></div>
+          </div>
+          <form id="medicine-form">
+            <div class="form-grid">
+              <div class="field"><label for="medicine-name">Medicine name *</label><input id="medicine-name" name="name" maxlength="80" placeholder="e.g. Paracetamol" required></div>
+              <div class="field"><label for="strength">Strength</label><input id="strength" name="strength" maxlength="40" placeholder="e.g. 500 mg"></div>
+              <div class="field"><label for="form">Form</label><select id="form" name="form"><option value="">Select form</option><option>Tablet</option><option>Capsule</option><option>Liquid</option><option>Injection</option><option>Cream</option><option>Ointment</option><option>Inhaler</option><option>Other</option></select></div>
+              <div class="field"><label for="batch">Batch / lot number</label><input id="batch" name="batch" maxlength="50" placeholder="Optional"></div>
+              <div class="field"><label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" min="0" step="1" placeholder="0"></div>
+              <div class="field"><label for="unit">Unit</label><select id="unit" name="unit"><option value="">Select unit</option><option>units</option><option>boxes</option><option>bottles</option><option>packs</option><option>vials</option><option>tubes</option></select></div>
+              <div class="field"><label for="expiry">Expiry date *</label><input id="expiry" name="expiry" type="date" required></div>
+              <div class="field"><label for="location">Storage location</label><input id="location" name="location" maxlength="60" placeholder="e.g. Cabinet A"></div>
+            </div>
+            <div class="form-actions"><button class="button button-primary" type="submit">Add to inventory</button></div>
+          </form>
+        </section>
+
+        <section class="panel inventory-panel" aria-labelledby="inventory-heading">
+          <div class="inventory-header">
+            <div><h2 id="inventory-heading">Medicine inventory</h2><p class="section-note">Sorted by nearest expiry date.</p></div>
+            <div class="toolbar">
+              <input id="search-input" type="search" placeholder="Search medicines..." aria-label="Search medicines">
+              <select id="status-filter" aria-label="Filter by expiry status">
+                <option value="all">All statuses</option><option value="expired">Expired</option><option value="soon">Expiring soon</option><option value="ok">In date</option>
+              </select>
+              <button class="button button-secondary button-small" id="export-button" type="button">Export Excel</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Medicine</th><th>Batch / lot</th><th>Quantity</th><th>Expiry date</th><th>Days left</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="inventory-body"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon" aria-hidden="true">＋</div>
+            <strong>Your inventory is ready</strong>
+            <span>Add a medicine batch above to start tracking expiry dates.</span>
+          </div>
+        </section>
+        <p class="footer-note">Use this tool as an inventory aid only. Always verify expiry dates on the package and follow your organization’s medicine-handling procedures. This website does not scan packaging or provide medical advice.</p>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <style>
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  </style>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "medshelf.inventory.v1";
+      const SETTINGS_KEY = "medshelf.alertDays.v1";
+      const DAY_MS = 86400000;
+      const form = document.getElementById("medicine-form");
+      const body = document.getElementById("inventory-body");
+      const emptyState = document.getElementById("empty-state");
+      const searchInput = document.getElementById("search-input");
+      const statusFilter = document.getElementById("status-filter");
+      const alertInput = document.getElementById("alert-days");
+      const toast = document.getElementById("toast");
+      const CRC_TABLE = new Uint32Array(256);
+      for (let tableIndex = 0; tableIndex < CRC_TABLE.length; tableIndex += 1) {
+        let value = tableIndex;
+        for (let bit = 0; bit < 8; bit += 1) {
+          value = (value & 1) ? (0xEDB88320 ^ (value >>> 1)) : (value >>> 1);
+        }
+        CRC_TABLE[tableIndex] = value >>> 0;
+      }
+      let inventory = [];
+      let alertDays = 90;
+      let toastTimer;
+
+      function localDateString(date) {
+        return [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, "0"),
+          String(date.getDate()).padStart(2, "0")
+        ].join("-");
+      }
+
+      function dayNumber(dateString) {
+        const parts = dateString.split("-").map(Number);
+        return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / DAY_MS);
+      }
+
+      function daysUntil(dateString) {
+        return dayNumber(dateString) - dayNumber(localDateString(new Date()));
+      }
+
+      function getStatus(item) {
+        const days = daysUntil(item.expiry);
+        if (days < 0) return { key: "expired", label: "Expired", days: days };
+        if (days <= alertDays) return { key: "soon", label: "Expiring soon", days: days };
+        return { key: "ok", label: "In date", days: days };
+      }
+
+      function showToast(message, isError) {
+        window.clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.classList.toggle("error", Boolean(isError));
+        toast.classList.add("visible");
+        toastTimer = window.setTimeout(function () { toast.classList.remove("visible"); }, 3200);
+      }
+
+      function persistInventory() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
+          return true;
+        } catch (error) {
+          showToast("Could not save changes in this browser. Check available storage.", true);
+          return false;
+        }
+      }
+
+      function appendCell(row, text, className) {
+        const cell = document.createElement("td");
+        if (className) cell.className = className;
+        cell.textContent = text;
+        row.appendChild(cell);
+        return cell;
+      }
+
+      function formatDate(dateString) {
+        const parts = dateString.split("-").map(Number);
+        return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" })
+          .format(new Date(parts[0], parts[1] - 1, parts[2]));
+      }
+
+      function updateTodayLabel() {
+        document.getElementById("today-label").textContent = new Intl.DateTimeFormat(undefined, {
+          weekday: "long", year: "numeric", month: "long", day: "numeric"
+        }).format(new Date());
+      }
+
+      function scheduleDailyRefresh() {
+        const now = new Date();
+        const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        window.setTimeout(function () {
+          updateTodayLabel();
+          render();
+          scheduleDailyRefresh();
+        }, Math.max(1000, nextMidnight.getTime() - now.getTime() + 100));
+      }
+
+      function makeRow(item) {
+        const status = getStatus(item);
+        const row = document.createElement("tr");
+        const nameCell = document.createElement("td");
+        const name = document.createElement("div");
+        name.className = "medicine-name";
+        name.textContent = item.name;
+        nameCell.appendChild(name);
+        if (item.strength || item.form) {
+          const detail = document.createElement("div");
+          detail.className = "medicine-detail";
+          detail.textContent = [item.strength, item.form].filter(Boolean).join(" · ");
+          nameCell.appendChild(detail);
+        }
+        row.appendChild(nameCell);
+        appendCell(row, item.batch || "—");
+        appendCell(row, item.quantity === "" || item.quantity == null ? "—" : [item.quantity, item.unit].filter(Boolean).join(" "));
+        appendCell(row, formatDate(item.expiry));
+        appendCell(row, status.days === 0 ? "Today" : String(status.days));
+        const statusCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "status status-" + status.key;
+        badge.textContent = status.label;
+        statusCell.appendChild(badge);
+        row.appendChild(statusCell);
+        const actionCell = document.createElement("td");
+        const remove = document.createElement("button");
+        remove.className = "delete-button";
+        remove.type = "button";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + item.name);
+        remove.addEventListener("click", function () {
+          const previous = inventory;
+          inventory = inventory.filter(function (entry) { return entry.id !== item.id; });
+          if (persistInventory()) {
+            render();
+            showToast("Batch removed.");
+          } else {
+            inventory = previous;
+          }
+        });
+        actionCell.appendChild(remove);
+        row.appendChild(actionCell);
+        return row;
+      }
+
+      function render() {
+        const counts = { expired: 0, soon: 0, ok: 0 };
+        inventory.forEach(function (item) { counts[getStatus(item).key] += 1; });
+        document.getElementById("expired-count").textContent = String(counts.expired);
+        document.getElementById("soon-count").textContent = String(counts.soon);
+        document.getElementById("ok-count").textContent = String(counts.ok);
+        document.getElementById("total-count").textContent = String(inventory.length);
+        document.getElementById("soon-hint").textContent = "Within the next " + alertDays + " days";
+
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        const filter = statusFilter.value;
+        const visibleItems = inventory.filter(function (item) {
+          const status = getStatus(item);
+          const matchesQuery = [item.name, item.strength, item.form, item.batch, item.location]
+            .some(function (value) { return String(value || "").toLocaleLowerCase().includes(query); });
+          return matchesQuery && (filter === "all" || status.key === filter);
+        }).sort(function (a, b) { return dayNumber(a.expiry) - dayNumber(b.expiry); });
+
+        body.replaceChildren();
+        visibleItems.forEach(function (item) { body.appendChild(makeRow(item)); });
+        emptyState.hidden = visibleItems.length > 0;
+        if (inventory.length > 0 && visibleItems.length === 0) {
+          emptyState.hidden = false;
+          emptyState.querySelector("strong").textContent = "No matching medicines";
+          emptyState.querySelector("span").textContent = "Try another search or status filter.";
+        } else {
+          emptyState.querySelector("strong").textContent = "Your inventory is ready";
+          emptyState.querySelector("span").textContent = "Add a medicine batch above to start tracking expiry dates.";
+        }
+      }
+
+      function loadSavedData() {
+        try {
+          const savedInventory = window.localStorage.getItem(STORAGE_KEY);
+          if (savedInventory) {
+            const parsed = JSON.parse(savedInventory);
+            if (Array.isArray(parsed)) {
+              inventory = parsed.filter(function (item) {
+                return item && typeof item.id === "string" && typeof item.name === "string" &&
+                  /^\d{4}-\d{2}-\d{2}$/.test(item.expiry);
+              });
+            }
+          }
+          const savedDays = Number(window.localStorage.getItem(SETTINGS_KEY));
+          if (Number.isInteger(savedDays) && savedDays >= 1 && savedDays <= 3650) alertDays = savedDays;
+        } catch (error) {
+          showToast("Saved data could not be read. Your browser may have storage disabled.", true);
+        }
+        alertInput.value = String(alertDays);
+      }
+
+      function xmlEscape(value) {
+        return String(value == null ? "" : value)
+          .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+      }
+
+      function excelColumn(index) {
+        let name = "";
+        while (index > 0) {
+          const remainder = (index - 1) % 26;
+          name = String.fromCharCode(65 + remainder) + name;
+          index = Math.floor((index - 1) / 26);
+        }
+        return name;
+      }
+
+      function inlineStringCell(reference, value, style) {
+        return '<c r="' + reference + '" t="inlineStr"' + (style ? ' s="' + style + '"' : "") +
+          '><is><t xml:space="preserve">' + xmlEscape(value) + "</t></is></c>";
+      }
+
+      function numberCell(reference, value, style) {
+        return '<c r="' + reference + '" t="n"' + (style ? ' s="' + style + '"' : "") +
+          '><v>' + String(value) + "</v></c>";
+      }
+
+      function formulaCell(reference, formula, cachedValue, resultType, style) {
+        return '<c r="' + reference + '" t="' + resultType + '"' + (style ? ' s="' + style + '"' : "") +
+          '><f>' + xmlEscape(formula) + '</f><v>' + xmlEscape(cachedValue) + "</v></c>";
+      }
+
+      function worksheetXml(rows, options) {
+        const lastColumn = excelColumn(options.columnWidths.length);
+        const lastRow = rows.length;
+        const columns = options.columnWidths.map(function (width, index) {
+          const column = index + 1;
+          return '<col min="' + column + '" max="' + column + '" width="' + width + '" customWidth="1"/>';
+        }).join("");
+        const rowXml = rows.map(function (row, index) {
+          const rowNumber = index + 1;
+          return '<row r="' + rowNumber + '"' + (rowNumber === 1 ? ' ht="30" customHeight="1"' : "") +
+            ">" + row.join("") + "</row>";
+        }).join("");
+        const mergeXml = options.mergeTitle
+          ? '<mergeCells count="1"><mergeCell ref="A1:' + lastColumn + '1"/></mergeCells>'
+          : "";
+        const freezeXml = options.freezeRows
+          ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + options.freezeRows +
+            '" topLeftCell="A' + (options.freezeRows + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+          : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+        const filterXml = options.filterRange ? '<autoFilter ref="' + options.filterRange + '"/>' : "";
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          freezeXml + '<sheetFormatPr defaultRowHeight="19"/><cols>' + columns + '</cols>' +
+          '<sheetData>' + rowXml + '</sheetData>' + filterXml + mergeXml +
+          '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>' +
+          '</worksheet>';
+      }
+
+      function crc32(bytes) {
+        let crc = 0xFFFFFFFF;
+        for (let index = 0; index < bytes.length; index += 1) {
+          crc = CRC_TABLE[(crc ^ bytes[index]) & 0xFF] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function zipStore(files) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let localOffset = 0;
+        let centralSize = 0;
+        const date = new Date();
+        const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+        const dosDate = ((Math.max(1980, date.getFullYear()) - 1980) << 9) |
+          ((date.getMonth() + 1) << 5) | date.getDate();
+
+        function put16(view, offset, value) { view.setUint16(offset, value, true); }
+        function put32(view, offset, value) { view.setUint32(offset, value, true); }
+        function join(parts, totalLength) {
+          const result = new Uint8Array(totalLength);
+          let offset = 0;
+          parts.forEach(function (part) {
+            result.set(part, offset);
+            offset += part.length;
+          });
+          return result;
+        }
+
+        files.forEach(function (file) {
+          const nameBytes = encoder.encode(file.name);
+          const dataBytes = encoder.encode(file.content);
+          const checksum = crc32(dataBytes);
+          const localHeader = new Uint8Array(30);
+          const localView = new DataView(localHeader.buffer);
+          put32(localView, 0, 0x04034B50);
+          put16(localView, 4, 20);
+          put16(localView, 6, 0x0800);
+          put16(localView, 8, 0);
+          put16(localView, 10, dosTime);
+          put16(localView, 12, dosDate);
+          put32(localView, 14, checksum);
+          put32(localView, 18, dataBytes.length);
+          put32(localView, 22, dataBytes.length);
+          put16(localView, 26, nameBytes.length);
+          put16(localView, 28, 0);
+          localParts.push(localHeader, nameBytes, dataBytes);
+
+          const centralHeader = new Uint8Array(46);
+          const centralView = new DataView(centralHeader.buffer);
+          put32(centralView, 0, 0x02014B50);
+          put16(centralView, 4, 20);
+          put16(centralView, 6, 20);
+          put16(centralView, 8, 0x0800);
+          put16(centralView, 10, 0);
+          put16(centralView, 12, dosTime);
+          put16(centralView, 14, dosDate);
+          put32(centralView, 16, checksum);
+          put32(centralView, 20, dataBytes.length);
+          put32(centralView, 24, dataBytes.length);
+          put16(centralView, 28, nameBytes.length);
+          put16(centralView, 30, 0);
+          put16(centralView, 32, 0);
+          put16(centralView, 34, 0);
+          put16(centralView, 36, 0);
+          put32(centralView, 38, 0);
+          put32(centralView, 42, localOffset);
+          centralParts.push(centralHeader, nameBytes);
+          localOffset += localHeader.length + nameBytes.length + dataBytes.length;
+          centralSize += centralHeader.length + nameBytes.length;
+        });
+
+        const centralOffset = localOffset;
+        const endRecord = new Uint8Array(22);
+        const endView = new DataView(endRecord.buffer);
+        put32(endView, 0, 0x06054B50);
+        put16(endView, 4, 0);
+        put16(endView, 6, 0);
+        put16(endView, 8, files.length);
+        put16(endView, 10, files.length);
+        put32(endView, 12, centralSize);
+        put32(endView, 16, centralOffset);
+        put16(endView, 20, 0);
+
+        const localLength = localParts.reduce(function (total, part) { return total + part.length; }, 0);
+        const centralLength = centralParts.reduce(function (total, part) { return total + part.length; }, 0);
+        return new Blob([join(localParts, localLength), join(centralParts, centralLength), endRecord], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+      }
+
+      function createExcelWorkbook() {
+        const today = localDateString(new Date());
+        const items = inventory.slice().sort(function (a, b) {
+          return dayNumber(a.expiry) - dayNumber(b.expiry);
+        });
+        const counts = { expired: 0, soon: 0, ok: 0 };
+        items.forEach(function (item) { counts[getStatus(item).key] += 1; });
+        const finalInventoryRow = items.length + 4;
+
+        const summaryRows = [
+          [inlineStringCell("A1", "MEDICINE EXPIRY TRACKER", 1)],
+          [],
+          [inlineStringCell("A3", "Generated on"), inlineStringCell("B3", today)],
+          [inlineStringCell("A4", "Alert window (days)"), numberCell("B4", alertDays)],
+          [inlineStringCell("A5", "Total batches"), formulaCell("B5", "COUNTA('Medicine Inventory'!A5:A" + finalInventoryRow + ")", items.length, "n")],
+          [inlineStringCell("A7", "Expiry status", 2), inlineStringCell("B7", "Batch count", 2)],
+          [inlineStringCell("A8", "Expired", 4), formulaCell("B8", 'COUNTIF(\'Medicine Inventory\'!$I$5:$I$' + finalInventoryRow + ',"Expired")', counts.expired, "n", 4)],
+          [inlineStringCell("A9", "Expiring soon", 5), formulaCell("B9", 'COUNTIF(\'Medicine Inventory\'!$I$5:$I$' + finalInventoryRow + ',"Expiring soon")', counts.soon, "n", 5)],
+          [inlineStringCell("A10", "In date", 6), formulaCell("B10", 'COUNTIF(\'Medicine Inventory\'!$I$5:$I$' + finalInventoryRow + ',"In date")', counts.ok, "n", 6)]
+        ];
+        const inventoryHeaders = [
+          "Medicine Name", "Strength", "Form", "Batch / Lot", "Quantity",
+          "Unit", "Expiry Date", "Days Remaining", "Expiry Status", "Storage Location"
+        ];
+        const inventoryRows = [
+          inventoryHeaders.map(function (header, index) {
+            return inlineStringCell(excelColumn(index + 1) + "4", header, 2);
+          })
+        ];
+        items.forEach(function (item, index) {
+          const rowNumber = index + 5;
+          const status = getStatus(item);
+          const statusStyle = status.key === "expired" ? 4 : status.key === "soon" ? 5 : 6;
+          const expiryParts = item.expiry.split("-").map(Number);
+          const excelDate = Math.floor(Date.UTC(expiryParts[0], expiryParts[1] - 1, expiryParts[2]) / DAY_MS) + 25569;
+          inventoryRows.push([
+            inlineStringCell("A" + rowNumber, item.name),
+            inlineStringCell("B" + rowNumber, item.strength),
+            inlineStringCell("C" + rowNumber, item.form),
+            inlineStringCell("D" + rowNumber, item.batch),
+            item.quantity === "" || item.quantity == null ? inlineStringCell("E" + rowNumber, "") : numberCell("E" + rowNumber, item.quantity),
+            inlineStringCell("F" + rowNumber, item.unit),
+            numberCell("G" + rowNumber, excelDate, 3),
+            formulaCell("H" + rowNumber, "G" + rowNumber + "-TODAY()", status.days, "n"),
+            formulaCell("I" + rowNumber, 'IF(A' + rowNumber + '="","",IF(G' + rowNumber + '<TODAY(),"Expired",IF(G' +
+              rowNumber + '<=TODAY()+\'Expiry Summary\'!$B$4,"Expiring soon","In date")))', status.label, "str", statusStyle),
+            inlineStringCell("J" + rowNumber, item.location)
+          ]);
+        });
+
+        const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          '<numFmts count="1"><numFmt numFmtId="164" formatCode="mmm d, yyyy"/></numFmts>' +
+          '<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font>' +
+          '<font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Calibri"/></font>' +
+          '<font><b/><color rgb="FF9C0006"/><name val="Calibri"/></font>' +
+          '<font><b/><color rgb="FF9C6500"/><name val="Calibri"/></font>' +
+          '<font><b/><color rgb="FF006100"/><name val="Calibri"/></font>' +
+          '<font><b/><color rgb="FFFFFFFF"/><sz val="16"/><name val="Calibri"/></font></fonts>' +
+          '<fills count="7"><fill><patternFill patternType="none"/></fill>' +
+          '<fill><patternFill patternType="gray125"/></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FF17365D"/><bgColor indexed="64"/></patternFill></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/><bgColor indexed="64"/></patternFill></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/><bgColor indexed="64"/></patternFill></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill>' +
+          '<fill><patternFill patternType="solid"><fgColor rgb="FFE2F0D9"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+          '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+          '<border><left/><right/><top/><bottom style="thin"><color rgb="FFD7E1DA"/></bottom><diagonal/></border></borders>' +
+          '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+          '<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+          '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>' +
+          '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>' +
+          '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+          '<xf numFmtId="0" fontId="2" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+          '<xf numFmtId="0" fontId="3" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+          '<xf numFmtId="0" fontId="4" fillId="6" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>' +
+          '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+          '</styleSheet>';
+        const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+          '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+          '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+          '</Types>';
+        const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+          '</Relationships>';
+        const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+          '<sheet name="Expiry Summary" sheetId="1" r:id="rId1"/>' +
+          '<sheet name="Medicine Inventory" sheetId="2" r:id="rId2"/>' +
+          '</sheets><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>';
+        const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+          '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' +
+          '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+          '</Relationships>';
+        const workbookFiles = [
+          { name: "[Content_Types].xml", content: contentTypes },
+          { name: "_rels/.rels", content: rootRels },
+          { name: "xl/workbook.xml", content: workbook },
+          { name: "xl/_rels/workbook.xml.rels", content: workbookRels },
+          { name: "xl/styles.xml", content: styles },
+          { name: "xl/worksheets/sheet1.xml", content: worksheetXml(summaryRows, { columnWidths: [25, 20, 18, 18], mergeTitle: true }) },
+          { name: "xl/worksheets/sheet2.xml", content: worksheetXml(
+            [[inlineStringCell("A1", "MEDICINE INVENTORY & EXPIRY DATES", 1)], [], [], ...inventoryRows],
+            { columnWidths: [25, 15, 16, 20, 12, 12, 18, 18, 20, 22], mergeTitle: true, freezeRows: 4, filterRange: "A4:J" + (inventoryRows.length + 3) }
+          ) }
+        ];
+        return zipStore(workbookFiles);
+      }
+
+      function exportExcel() {
+        if (inventory.length === 0) {
+          showToast("Add a medicine batch before exporting.");
+          return;
+        }
+        try {
+          const blob = createExcelWorkbook();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "medicine-expiry-inventory.xlsx";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          showToast("Excel workbook downloaded.");
+        } catch (error) {
+          showToast("Excel export failed. Please try again.", true);
+        }
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const data = new FormData(form);
+        const expiry = String(data.get("expiry"));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || !Number.isFinite(dayNumber(expiry))) {
+          showToast("Enter a valid expiry date.", true);
+          return;
+        }
+        const quantityValue = String(data.get("quantity") || "");
+        const item = {
+          id: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() :
+            String(Date.now()) + "-" + Math.random().toString(36).slice(2),
+          name: String(data.get("name")).trim(),
+          strength: String(data.get("strength") || "").trim(),
+          form: String(data.get("form") || ""),
+          batch: String(data.get("batch") || "").trim(),
+          quantity: quantityValue === "" ? "" : Number(quantityValue),
+          unit: String(data.get("unit") || ""),
+          expiry: expiry,
+          location: String(data.get("location") || "").trim()
+        };
+        inventory.push(item);
+        if (!persistInventory()) {
+          inventory.pop();
+          return;
+        }
+        form.reset();
+        render();
+        showToast("Medicine batch added.");
+      });
+
+      alertInput.addEventListener("change", function () {
+        const value = Number(alertInput.value);
+        if (!Number.isInteger(value) || value < 1 || value > 3650) {
+          alertInput.value = String(alertDays);
+          showToast("Choose an alert window between 1 and 3650 days.", true);
+          return;
+        }
+        const previous = alertDays;
+        alertDays = value;
+        try {
+          window.localStorage.setItem(SETTINGS_KEY, String(alertDays));
+          render();
+        } catch (error) {
+          alertDays = previous;
+          alertInput.value = String(previous);
+          showToast("Could not save this setting in your browser.", true);
+        }
+      });
+
+      searchInput.addEventListener("input", render);
+      statusFilter.addEventListener("change", render);
+      document.getElementById("export-button").addEventListener("click", exportExcel);
+      document.getElementById("add-scroll-button").addEventListener("click", function () {
+        document.getElementById("medicine-name").focus();
+        document.getElementById("entry-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      updateTodayLabel();
+      loadSavedData();
+      render();
+      scheduleDailyRefresh();
+    }());
+  </script>
+</body>
+</html>
